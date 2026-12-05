@@ -1,0 +1,31 @@
+# ===== Rahasia =====
+# .env berisi password dan token asli, JANGAN PERNAH masuk Git.
+# Yang boleh masuk Git hanya .env.example (contoh tanpa rahasia).
+.env
+.env.*
+!.env.example
+
+# ===== Dependensi dan hasil build =====
+# node_modules sangat besar dan bisa dibuat ulang dengan "npm install".
+node_modules/
+# Hasil build frontend (dibuat ulang oleh "npm run build").
+frontend/dist/
+# Binary hasil kompilasi Go.
+backend/bin/
+*.exe
+*.test
+*.out
+
+# ===== File unggahan pengguna =====
+# Bukti transfer dan gambar produk milik pelanggan: data, bukan kode.
+uploads/
+
+# ===== File bawaan editor dan sistem operasi =====
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# ===== Log =====
+*.log
