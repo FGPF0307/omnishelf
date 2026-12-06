@@ -1,0 +1,89 @@
+@baseUrl = http://localhost:8080/api
+@setupToken = 13a15ec635346188c8d536d8
+
+###
+GET {{baseUrl}}/health
+
+###
+GET {{baseUrl}}/setup/status
+
+###
+POST {{baseUrl}}/setup
+Content-Type: application/json
+
+{
+  "setup_token": "{{setupToken}}",
+  "store": {
+    "name": "Toko Contoh",
+    "address": "Jl. Contoh No. 1",
+    "phone": "021-1234567",
+    "open_hours": "Setiap hari 08.00 - 20.00"
+  },
+  "admin": {
+    "name": "Nama Admin",
+    "email": "admin@contoh.com",
+    "phone": "081234567890",
+    "password": "ISI_PASSWORD_ADMIN_KAMU"
+  }
+}
+
+###
+POST {{baseUrl}}/setup
+Content-Type: application/json
+
+{
+  "setup_token": "token-yang-salah",
+  "store": { "name": "Toko Contoh" },
+  "admin": {
+    "name": "Nama Admin",
+    "email": "admin@contoh.com",
+    "password": "password-apa-saja-123"
+  }
+}
+
+###
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "name": "Pelanggan Contoh",
+  "email": "pelanggan@contoh.com",
+  "phone": "081298765432",
+  "password": "ISI_PASSWORD_PELANGGAN"
+}
+
+###
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "pelanggan@contoh.com",
+  "password": "ISI_PASSWORD_PELANGGAN"
+}
+
+###
+GET {{baseUrl}}/auth/me
+
+###
+GET {{baseUrl}}/admin/ping
+
+###
+POST {{baseUrl}}/auth/logout
+
+###
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@contoh.com",
+  "password": "ISI_PASSWORD_ADMIN_KAMU"
+}
+
+###
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "pelanggan@contoh.com",
+  "password": "password-yang-salah"
+}

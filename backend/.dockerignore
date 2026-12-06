@@ -1,10 +1,6 @@
-# Daftar yang TIDAK ikut disalin ke image Docker (membuat build lebih cepat dan aman).
-
-# Rahasia tidak boleh masuk ke dalam image.
 .env
 .env.*
 
-# Hasil build lokal dan file bawaan editor/Git.
 bin/
 *.exe
 *.test
@@ -13,6 +9,5 @@ bin/
 .vscode/
 .idea/
 
-# Dockerfile sendiri tidak perlu ada di dalam image.
 Dockerfile
 .dockerignore

@@ -1,10 +1,21 @@
 package config
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
-// Tes: kalau DB_URL kosong, Load HARUS gagal (program tidak boleh jalan tanpa database).
+var kunciValid = strings.Repeat("k", 32)
+
+func isiEnvValid(t *testing.T) {
+	t.Helper()
+	t.Setenv("DB_URL", "postgres://u:p@localhost:5432/x")
+	t.Setenv("SETUP_TOKEN", "token")
+	t.Setenv("JWT_SECRET", kunciValid)
+}
+
 func TestLoad_DBURLKosong(t *testing.T) {
-	// t.Setenv mengatur env hanya selama tes ini, lalu mengembalikannya otomatis.
+	isiEnvValid(t)
 	t.Setenv("DB_URL", "")
 
 	if _, err := Load(); err == nil {
@@ -12,9 +23,28 @@ func TestLoad_DBURLKosong(t *testing.T) {
 	}
 }
 
-// Tes: nilai bawaan terpakai bila env opsional tidak diisi.
+func TestLoad_SetupTokenKosong(t *testing.T) {
+	isiEnvValid(t)
+	t.Setenv("SETUP_TOKEN", "")
+
+	if _, err := Load(); err == nil {
+		t.Fatal("seharusnya error saat SETUP_TOKEN kosong, tapi tidak ada error")
+	}
+}
+
+func TestLoad_JWTSecretKosongAtauPendek(t *testing.T) {
+	for _, nilai := range []string{"", "pendek", strings.Repeat("k", 31)} {
+		isiEnvValid(t)
+		t.Setenv("JWT_SECRET", nilai)
+
+		if _, err := Load(); err == nil {
+			t.Errorf("JWT_SECRET %q (panjang %d) seharusnya ditolak", nilai, len(nilai))
+		}
+	}
+}
+
 func TestLoad_NilaiBawaan(t *testing.T) {
-	t.Setenv("DB_URL", "postgres://u:p@localhost:5432/x")
+	isiEnvValid(t)
 	t.Setenv("PORT", "")
 	t.Setenv("APP_ENV", "")
 

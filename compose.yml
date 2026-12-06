@@ -1,80 +1,41 @@
-# compose.yml: daftar "layanan" (container) yang dijalankan bersama oleh Docker Compose.
-# Catatan: baris "version: '3.8'" sengaja dihapus. Di Compose versi baru baris itu
-# sudah usang (obsolete) dan hanya memunculkan peringatan.
-
 services:
 
-  # ===== Layanan database: PostgreSQL 16 =====
   db:
-    # Image resmi PostgreSQL versi 16 (sesuai keputusan di brief).
-    # Varian "alpine" lebih kecil ukurannya, fungsinya sama untuk kebutuhan kita.
     image: postgres:16-alpine
 
-    # Nama container tetap supaya mudah dikenali di "docker ps".
     container_name: omnishelf-db
 
-    # Otomatis menyala lagi kalau Docker/laptop restart, kecuali kamu menghentikannya sendiri.
     restart: unless-stopped
 
-    # Variabel ini dibaca PostgreSQL saat PERTAMA KALI container dibuat:
-    # membuat pengguna, password, dan database awal.
-    # Nilai "${...}" diambil Compose dari file .env (yang tidak masuk Git),
-    # jadi tidak ada password yang tertulis di file ini.
-    # Tanda ":?" membuat Compose BERHENTI dengan pesan jelas kalau variabelnya kosong.
     environment:
       POSTGRES_USER: ${DB_USER:?DB_USER belum diisi di .env}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD belum diisi di .env}
       POSTGRES_DB: ${DB_NAME:?DB_NAME belum diisi di .env}
-      # Zona waktu server database. Waktu tetap disimpan sebagai TIMESTAMPTZ.
       TZ: Asia/Jakarta
 
-    # Volume bernama "pgdata": tempat data database disimpan DI LUAR container.
-    # Tanpa ini, semua data hilang setiap container dihapus/dibuat ulang.
     volumes:
       - pgdata:/var/lib/postgresql/data
 
-    # Buka port agar database bisa diakses dari laptop (misalnya lewat DBeaver).
-    # Format: "alamat:port-di-laptop:port-di-container".
-    # Port laptop sengaja 5433, BUKAN 5432, karena di laptop ini sudah ada PostgreSQL
-    # Windows yang memakai 5432 (kalau bentrok, Docker gagal menyala).
-    # Port di dalam container tetap 5432 (bawaan PostgreSQL).
-    # "127.0.0.1:" membatasi hanya bisa dari laptopmu sendiri, bukan dari jaringan Wi-Fi.
-    # Container lain (backend) tidak memakai ini; mereka memanggil "db:5432" lewat jaringan Docker.
     ports:
       - "127.0.0.1:5433:5432"
 
-    # Healthcheck: Docker rutin menanyakan "apakah database sudah siap menerima koneksi?".
-    # pg_isready adalah perintah bawaan PostgreSQL untuk itu.
-    # "$$" dipakai agar $DB_USER dibaca di dalam container, bukan oleh Compose.
-    # Layanan lain nanti bisa menunggu sampai status ini "healthy" sebelum menyala.
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s      # cek tiap 5 detik
-      timeout: 3s       # dianggap gagal kalau tidak menjawab dalam 3 detik
-      retries: 10       # gagal 10 kali berturut-turut baru dianggap "unhealthy"
-      start_period: 10s # masa tenggang saat database baru menyala
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
 
-  # ===== Layanan migrate: menjalankan file SQL di db/migrations =====
-  # Ini "pekerja sekali jalan": menyala, menaikkan skema database, lalu berhenti.
   migrate:
-    # golang-migrate: alat resmi untuk menjalankan migrasi berurutan.
     image: migrate/migrate:v4.18.1
-    # Folder migrasi di laptop dipasang (read-only, ":ro") ke dalam container.
     volumes:
       - ./db/migrations:/migrations:ro
-    # "up" = jalankan semua migrasi yang belum dijalankan. Aman diulang:
-    # migrate mencatat versi terakhir di tabel schema_migrations, jadi yang sudah jalan dilewati.
     command: ["-path=/migrations", "-database", "${DB_URL:?DB_URL belum diisi di .env}", "up"]
     depends_on:
       db:
         condition: service_healthy
-    # "no" = jangan dinyalakan ulang setelah selesai (memang dirancang berhenti).
     restart: "no"
 
-  # ===== Layanan migrate-down: membatalkan 1 migrasi terakhir =====
-  # "profiles: [tools]" artinya TIDAK ikut menyala pada "docker compose up" biasa
-  # (berbahaya kalau ikut menyala sendiri). Dijalankan manual:
-  #   docker compose --profile tools run --rm migrate-down
   migrate-down:
     image: migrate/migrate:v4.18.1
     profiles: ["tools"]
@@ -85,39 +46,28 @@ services:
       db:
         condition: service_healthy
 
-  # ===== Layanan backend: API Go =====
   backend:
-    # "build" = bangun image dari Dockerfile di folder ./backend (bukan unduh dari internet).
     build:
       context: ./backend
     container_name: omnishelf-backend
     restart: unless-stopped
 
-    # Env dari file .env dimasukkan ke container. Dipilih satu per satu (bukan semua)
-    # agar backend hanya menerima yang memang dibutuhkan.
     environment:
       APP_ENV: ${APP_ENV:-development}
-      # Di dalam jaringan Docker, database dipanggil lewat nama layanannya: "db:5432".
-      # (Sengaja pakai 5432, bukan 5433: 5433 hanya jalan masuk dari laptop.)
       DB_URL: ${DB_URL:?DB_URL belum diisi di .env}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET belum diisi di .env}
       SETUP_TOKEN: ${SETUP_TOKEN:?SETUP_TOKEN belum diisi di .env}
       UPLOAD_DIR: ${UPLOAD_DIR:-/app/uploads}
 
-    # Backend baru dinyalakan setelah database "healthy" DAN migrasi selesai tanpa error,
-    # supaya tabel pasti sudah ada sebelum API menerima request.
     depends_on:
       db:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
 
-    # Port laptop 8080 -> port container 8080. Dibatasi ke laptopmu sendiri.
     ports:
       - "127.0.0.1:8080:8080"
 
-    # Docker memanggil /api/health tiap 10 detik untuk memastikan server hidup.
-    # "wget" tersedia di image alpine (curl tidak).
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/api/health || exit 1"]
       interval: 10s
@@ -125,6 +75,5 @@ services:
       retries: 5
       start_period: 5s
 
-# Daftar volume yang dipakai. Tanda ":" kosong berarti pakai pengaturan bawaan Docker.
 volumes:
   pgdata:
