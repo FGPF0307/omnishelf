@@ -1,0 +1,4 @@
+DROP TABLE IF EXISTS pickup_codes;
+DROP TABLE IF EXISTS payment_proofs;
+DROP TABLE IF EXISTS order_items;
+DROP TABLE IF EXISTS orders;

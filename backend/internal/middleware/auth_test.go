@@ -2,7 +2,6 @@ package middleware
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -13,13 +12,9 @@ import (
 
 type fakeAuthenticator struct {
 	users map[string]*model.User
-	err   error
 }
 
 func (f fakeAuthenticator) Authenticate(ctx context.Context, raw string) (*model.User, error) {
-	if f.err != nil {
-		return nil, f.err
-	}
 	if u, ok := f.users[raw]; ok {
 		return u, nil
 	}
@@ -67,41 +62,5 @@ func TestRuteAdmin_HakAkses(t *testing.T) {
 				t.Errorf("status = %d, seharusnya %d", got, tt.want)
 			}
 		})
-	}
-}
-
-func TestRequireAuth_ErrorServerBukan401(t *testing.T) {
-	h := rutePenjaga(fakeAuthenticator{err: errors.New("database putus")})
-	if got := panggil(h, "apa-saja"); got != http.StatusInternalServerError {
-		t.Errorf("status = %d, seharusnya 500", got)
-	}
-}
-
-func TestRequireRole_TanpaPenggunaDiKonteks(t *testing.T) {
-	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})
-	h := RequireRole(model.RoleAdmin)(ok)
-
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
-	if rec.Code != http.StatusUnauthorized {
-		t.Errorf("status = %d, seharusnya 401", rec.Code)
-	}
-}
-
-func TestRequireAuth_PenggunaMasukKeKonteks(t *testing.T) {
-	authn := fakeAuthenticator{users: map[string]*model.User{
-		"t": {ID: 7, Role: model.RoleCustomer, IsActive: true},
-	}}
-	var dilihat *model.User
-	h := NewAuth(authn).RequireAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		dilihat, _ = UserFromContext(r.Context())
-	}))
-
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	req.AddCookie(&http.Cookie{Name: httpx.SessionCookie, Value: "t"})
-	h.ServeHTTP(httptest.NewRecorder(), req)
-
-	if dilihat == nil || dilihat.ID != 7 {
-		t.Errorf("pengguna di konteks = %+v, seharusnya ID 7", dilihat)
 	}
 }

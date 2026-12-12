@@ -12,7 +12,10 @@ import (
 
 	"github.com/FGPF0307/omnishelf/backend/internal/config"
 	"github.com/FGPF0307/omnishelf/backend/internal/database"
+	"github.com/FGPF0307/omnishelf/backend/internal/metrics"
+	"github.com/FGPF0307/omnishelf/backend/internal/repository"
 	"github.com/FGPF0307/omnishelf/backend/internal/server"
+	"github.com/FGPF0307/omnishelf/backend/internal/worker"
 )
 
 func main() {
@@ -32,7 +35,12 @@ func main() {
 	defer pool.Close()
 	log.Println("terhubung ke database")
 
-	router, err := server.NewRouter(pool, cfg)
+	reg := metrics.NewRegistry()
+	orderRepo := repository.NewOrderRepository(pool)
+	expiryWorker := worker.NewExpiryWorker(orderRepo, time.Minute, reg)
+	go expiryWorker.Start(ctx)
+
+	router, err := server.NewRouterWithMetrics(pool, cfg, reg)
 	if err != nil {
 		log.Fatalf("gagal menyiapkan router: %v", err)
 	}
